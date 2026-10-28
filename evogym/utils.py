@@ -46,7 +46,7 @@ BASELINE_ENV_NAMES = [
     'Flipper-v0',
     'Jumper-v0',
     'Balancer-v0',
-    'Balancer-v1'
+    'Balancer-v1',
     ]
 
 

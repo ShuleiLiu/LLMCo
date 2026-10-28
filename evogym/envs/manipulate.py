@@ -228,6 +228,8 @@ class CarrySmallRectToTable(PackageBase):
         # observation, reward, has simulation met termination conditions, debugging info
         return obs, reward, done, {}
 
+
+
 class PushSmallRect(PackageBase):
 
     def __init__(self, body, connections=None):
@@ -678,6 +680,7 @@ class SlideBeam(PackageBase):
     def __init__(self, body, connections=None):
 
         # make world
+        # self.world = EvoWorld.from_json(os.path.join(self.DATA_PATH, 'BeamSlider-v0-E.json'))
         self.world = EvoWorld.from_json(os.path.join(self.DATA_PATH, 'BeamSlider-v0.json'))
         self.world.add_from_array('robot', body, 1, 1, connections=connections)
 
@@ -765,6 +768,116 @@ class SlideBeam(PackageBase):
 
     def reset(self):
         
+        EvoGymBase.reset(self)
+
+        # observation
+        robot_pos_final = self.object_pos_at_time(self.get_time(), "robot")
+        beam_pos_final = self.object_pos_at_time(self.get_time(), "beam")
+
+        obs = self.get_obs_topple(robot_pos_final, beam_pos_final)
+        obs = np.concatenate((
+            obs,
+            self.get_vel_com_obs("robot"),
+            self.get_vel_com_obs("beam"),
+            self.get_ort_obs("beam"),
+            self.get_relative_pos_obs("robot"),
+        ))
+
+        return obs
+
+
+class SlideBeamEasy(PackageBase):
+
+    def __init__(self, body, connections=None):
+
+        # make world
+        self.world = EvoWorld.from_json(os.path.join(self.DATA_PATH, 'BeamSlider-v0-E.json'))
+        self.world.add_from_array('robot', body, 1, 1, connections=connections)
+
+        # init sim
+        PackageBase.__init__(self, self.world)
+
+        # set action space and observation space
+        num_actuators = self.get_actuator_indices('robot').size
+        num_robot_points = self.object_pos_at_time(self.get_time(), "robot").size
+
+        self.action_space = spaces.Box(low=0.6, high=1.6, shape=(num_actuators,), dtype=np.float)
+        self.observation_space = spaces.Box(low=-100.0, high=100.0, shape=(7 + num_robot_points,), dtype=np.float)
+
+        # threshhold height
+        self.thresh_height = 0.0 * self.VOXEL_SIZE
+
+        # tracking
+        self.default_viewer.track_objects('robot', 'beam')
+
+    def get_obs_topple(self, robot_pos_final, beam_pos_final):
+
+        beam_com_pos_final = np.mean(beam_pos_final, axis=1)
+        robot_com_pos_final = np.mean(robot_pos_final, axis=1)
+
+        diff = beam_com_pos_final - robot_com_pos_final
+        return np.array([diff[0], diff[1]])
+
+    def get_reward_topple(self, robot_pos_init, robot_pos_final, beam_pos_init, beam_pos_final):
+
+        beam_com_pos_init = np.mean(beam_pos_init, axis=1)
+        beam_com_pos_final = np.mean(beam_pos_final, axis=1)
+
+        robot_com_pos_init = np.mean(robot_pos_init, axis=1)
+        robot_com_pos_final = np.mean(robot_pos_final, axis=1)
+
+        # rewarded for moving to beam
+        reward = abs(beam_com_pos_init[0] - robot_com_pos_init[0]) - abs(beam_com_pos_final[0] - robot_com_pos_final[0])
+
+        # reward for moving beam (in positive x)
+        reward += (beam_com_pos_final[0] - beam_com_pos_init[0]) * 1.0
+
+        task_complete = False
+        if beam_com_pos_final[0] < 2 * self.VOXEL_SIZE:
+            task_complete = True
+
+        return reward, task_complete
+
+    def step(self, action):
+
+        # collect pre step information
+        beam_pos_init = self.object_pos_at_time(self.get_time(), "beam")
+        robot_pos_init = self.object_pos_at_time(self.get_time(), "robot")
+
+        # step
+        done = super().step({'robot': action})
+
+        # collect post step information
+        robot_pos_final = self.object_pos_at_time(self.get_time(), "robot")
+        beam_pos_final = self.object_pos_at_time(self.get_time(), "beam")
+
+        # observation
+        obs = self.get_obs_topple(robot_pos_final, beam_pos_final)
+        obs = np.concatenate((
+            obs,
+            self.get_vel_com_obs("robot"),
+            self.get_vel_com_obs("beam"),
+            self.get_ort_obs("beam"),
+            self.get_relative_pos_obs("robot"),
+        ))
+
+        # compute reward
+        reward, task_complete = self.get_reward_topple(robot_pos_init, robot_pos_final, beam_pos_init, beam_pos_final)
+
+        # error check unstable simulation
+        if done:
+            print("SIMULATION UNSTABLE... TERMINATING")
+            reward -= 3.0
+
+        if task_complete:
+            reward += 1.0
+            done = True
+
+        # observation, reward, has simulation met termination conditions, debugging info
+        return obs, reward, done, {}
+
+    def reset(self):
+
         EvoGymBase.reset(self)
 
         # observation

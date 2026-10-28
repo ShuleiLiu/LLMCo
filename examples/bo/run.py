@@ -48,6 +48,7 @@ def eval_genome_cost(genome, config, genome_id, generation):
             structure=(robot, connectivity),
             termination_condition=TerminationCondition(config['train_iters']),
             saving_convention=(save_path_controller, genome_id),
+            override_env_name=config['task']
         )
         cost = -fitness
         return cost
@@ -67,21 +68,14 @@ def run_bo(
         max_evaluations,
         train_iters,
         num_cores,
+        env_name
     ):
 
-    save_path = os.path.join(root_dir, 'saved_data', experiment_name)
+    save_path = os.path.join(root_dir, 'saved_data_bo_77', experiment_name)
 
     try:
         os.makedirs(save_path)
     except:
-        print(f'THIS EXPERIMENT ({experiment_name}) ALREADY EXISTS')
-        print('Override? (y/n): ', end='')
-        ans = input()
-        if ans.lower() == 'y':
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-        else:
-            return None, None
         print()
 
     save_path_metadata = os.path.join(save_path, 'metadata.txt')
@@ -95,6 +89,7 @@ def run_bo(
         'structure_shape': structure_shape,
         'train_iters': train_iters,
         'save_path': save_path,
+        'task': env_name,
     }
     
     def constraint_func(genome): 

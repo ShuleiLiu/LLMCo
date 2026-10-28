@@ -1,5 +1,6 @@
 import math
 from os import name
+import numpy as np
 from evogym import is_connected, has_actuator, get_full_connectivity, draw, get_uniform
 
 class Structure():
@@ -43,25 +44,69 @@ class TerminationCondition():
     def change_target(self, max_iters):
         self.max_iters = max_iters
 
-def mutate(child, mutation_rate=0.1, num_attempts=10):
-    
-    pd = get_uniform(5)  
-    pd[0] = 0.6 #it is 3X more likely for a cell to become empty
+def mutate(child, mutation_rate=0.1, num_attempts=10, pd = None):
 
-    # iterate until valid robot found
-    for n in range(num_attempts):
-        # for every cell there is mutation_rate% chance of mutation
-        for i in range(child.shape[0]):
-            for j in range(child.shape[1]):
-                mutation = [mutation_rate, 1-mutation_rate]
-                if draw(mutation) == 0: # mutation
-                    child[i][j] = draw(pd)
-        
-        if is_connected(child) and has_actuator(child):
-            return (child, get_full_connectivity(child))
+    if pd is None:
+        pd = get_uniform(5)
+        pd[0] = 0.6 #it is 3X more likely for a cell to become empty
+
+    # # iterate until valid robot found
+    # for n in range(num_attempts):
+    #     # for every cell there is mutation_rate% chance of mutation
+    #     for i in range(child.shape[0]):
+    #         for j in range(child.shape[1]):
+    #             mutation = [mutation_rate, 1-mutation_rate]
+    #             if draw(mutation) == 0: # mutation
+    #                 child[i][j] = draw(pd)
+    #
+    #     if is_connected(child) and has_actuator(child):
+    #         return child
+    for _ in range(num_attempts):
+        tmp = np.array(child, copy=True)
+        for i in range(tmp.shape[0]):
+            for j in range(tmp.shape[1]):
+                if np.random.rand() < mutation_rate:
+                    tmp[i, j] = draw(pd)  # draw returns 0..4
+
+        if is_connected(tmp) and has_actuator(tmp):
+            return tmp
 
     # no valid robot found after num_attempts
     return None
+
+
+def uniform_crossover(child1, child2, pc=0.3, num_attempts=20):
+    """
+    Uniform crossover for 5x5 matrix individuals.
+
+    Args:
+        ind1, ind2: np.ndarray of shape (5, 5)
+        pc: crossover probability per gene
+
+    Returns:
+        child1, child2: np.ndarray of shape (5, 5)
+    """
+    ind1 = np.array(child1, copy=True)
+    ind2 = np.array(child2, copy=True)
+
+    # iterate until valid robot found
+    for n in range(num_attempts):
+        # 生成交叉掩码：True 表示交换
+        mask = np.random.rand(*ind1.shape) < pc
+        off1 = ind1.copy()
+        off1[mask] = ind2[mask]
+
+        if is_connected(off1) and has_actuator(off1):
+            return off1
+
+    return None
+
+
+
+
+
+
+
 
 def get_percent_survival(gen, max_gen):
     low = 0.0
@@ -162,22 +207,22 @@ def total_robots_explored_breakpoints_evals(pop_size, max_evals):
 
     return out
 
-if __name__ == "__main__":
-
-    pop_size = 25
-    num_evals = pop_size
-    max_evals = 750
-
-    count = 1
-    print(num_evals, num_evals, count)
-    while num_evals < max_evals:
-        num_survivors = max(2,  math.ceil(pop_size*get_percent_survival_evals(num_evals, max_evals)))
-        new_robots = pop_size - num_survivors
-        num_evals += new_robots
-        count += 1
-        print(new_robots, num_evals, count)
-
-    print(total_robots_explored_breakpoints_evals(pop_size, max_evals))
+# if __name__ == "__main__":
+#
+#     pop_size = 25
+#     num_evals = pop_size
+#     max_evals = 750
+#
+#     count = 1
+#     print(num_evals, num_evals, count)
+#     while num_evals < max_evals:
+#         num_survivors = max(2,  math.ceil(pop_size*get_percent_survival_evals(num_evals, max_evals)))
+#         new_robots = pop_size - num_survivors
+#         num_evals += new_robots
+#         count += 1
+#         print(new_robots, num_evals, count)
+#
+#     print(total_robots_explored_breakpoints_evals(pop_size, max_evals))
         
     # target = search_max_gen_target(25, 500)
     # print(target)

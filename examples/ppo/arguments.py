@@ -20,7 +20,7 @@ def get_args():
     parser.add_argument(
         '--gail-batch-size',
         type=int,
-        default=128,
+        default=64,
         help='gail batch size (default: 128)')
     parser.add_argument(
         '--gail-epoch', type=int, default=5, help='gail epochs (default: 5)')
@@ -76,7 +76,7 @@ def get_args():
     parser.add_argument(
         '--num-processes',
         type=int,
-        default=1,
+        default=4,
         help='how many training CPU processes to use (default: 1)')
     parser.add_argument(
         '--num-steps',
@@ -116,7 +116,7 @@ def get_args():
     parser.add_argument(
         '--eval-interval',
         type=int,
-        default=None,
+        default=50,
         help='eval interval, one eval per n updates (default: None)')
     parser.add_argument(
         '--num-env-steps',

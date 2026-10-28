@@ -4,6 +4,7 @@ import random
 import numpy as np
 import torch
 import neat
+import csv
 
 import sys
 curr_dir = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,43 @@ from utils.algo_utils import TerminationCondition
 from ppo import run_ppo
 from evogym import is_connected, has_actuator, get_full_connectivity, hashable
 import evogym.envs
+
+import numpy as np
+
+
+def is_validity(robot):
+    # 1. 计算总空间大小（体素总数）
+    voxel_size = robot.size
+    # 2. 判断 0 体素（空位）的个数
+    # 使用 np.count_nonzero 的反向逻辑更高效
+    zero_size = voxel_size - np.count_nonzero(robot)
+    # 如果空位占比超过 60%，认为形态不合法（过于稀疏）
+    if zero_size > 0.6 * voxel_size:
+        return False
+
+    # 3. 判断非零体素 (1, 2, 3, 4) 的分布情况
+    # 统计所有功能体素的总数
+    active_voxels = np.count_nonzero(robot)
+
+    # 遍历每种特定的体素类型 (1-4)
+    # 如果你希望“任意一种”类型占比超过 50% 就合法，或者总占比超过 50%
+    # 这里按照“功能体素总量占总空间比例”或“单一类型主导”来补全逻辑
+    for voxel_type in [1, 2, 3, 4]:
+        type_count = np.sum(robot == voxel_type)
+
+        # 示例逻辑：如果某种特定类型的体素占比过高或过低，可以增加判断
+        # 这里根据你的注释“占比是否超过50%”：
+        if type_count > 0.7 * voxel_size:
+            # 如果某种类型（如全是骨架或全是肌肉）占比过高，根据需求决定返回False
+            return False
+
+    # 4. 最终保底判断：如果功能体素总数太少（例如只有一个体素），则不合法
+    if active_voxels <= voxel_size*0.4:
+        return False
+
+    return True
+
+
 
 
 def get_cppn_input(structure_shape):
@@ -52,12 +90,13 @@ def eval_genome_fitness(genome, config, genome_id, generation):
         structure=(robot, connectivity),
         termination_condition=TerminationCondition(config.extra_info['train_iters']),
         saving_convention=(save_path_controller, genome_id),
+        override_env_name=config.extra_info['task']
     )
     return fitness
 
 def eval_genome_constraint(genome, config, genome_id, generation):
     robot = get_robot_from_genome(genome, config)
-    validity = is_connected(robot) and has_actuator(robot)
+    validity = is_connected(robot) and has_actuator(robot) and is_validity(robot)
     if validity:
         robot_hash = hashable(robot)
         if robot_hash in config.extra_info['structure_hashes']:
@@ -84,6 +123,13 @@ class SaveResultReporter(neat.BaseReporter):
     def post_evaluate(self, config, population, species, best_genome):
         save_path_ranking = os.path.join(self.save_path, f'generation_{self.generation}', 'output.txt')
         genome_id_list, genome_list = np.arange(len(population)), np.array(list(population.values()))
+        gen_fits = []
+        for i in range(len(genome_id_list)):
+            gen_fits.append([genome_id_list[i], genome_list[i].fitness])
+        gen_fits_path = os.path.join(self.save_path, 'generations.csv')
+        with open(gen_fits_path, 'a+', encoding='utf-8') as fp:
+            writer = csv.writer(fp)
+            writer.writerows(gen_fits)
         sorted_idx = sorted(genome_id_list, key=lambda i: genome_list[i].fitness, reverse=True)
         genome_id_list, genome_list = list(genome_id_list[sorted_idx]), list(genome_list[sorted_idx])
         with open(save_path_ranking, 'w') as f:
@@ -99,9 +145,10 @@ def run_cppn_neat(
         max_evaluations,
         train_iters,
         num_cores,
+        env_name
     ):
 
-    save_path = os.path.join(root_dir, 'saved_data', experiment_name)
+    save_path = os.path.join(root_dir, 'saved_data_neat_77', experiment_name)
 
     try:
         os.makedirs(save_path)
@@ -137,6 +184,7 @@ def run_cppn_neat(
             'train_iters': train_iters,
             'save_path': save_path,
             'structure_hashes': structure_hashes,
+            'task': env_name,
         },
         custom_config=[
             ('NEAT', 'pop_size', pop_size),

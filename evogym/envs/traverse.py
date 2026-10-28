@@ -416,6 +416,7 @@ class Gaps(StairsBase):
 
         # make world
         self.world = EvoWorld.from_json(os.path.join(self.DATA_PATH, 'GapJumper-v0.json'))
+        # self.world = EvoWorld.from_json(os.path.join(self.DATA_PATH, 'JumperEasy.json'))
         self.world.add_from_array('robot', body, 1, 6, connections=connections)
 
         # init sim
