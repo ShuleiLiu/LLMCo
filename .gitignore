@@ -1,24 +1,12 @@
-evogym/simulator/.vs/
-evogym/simulator/x64/
-evogym/simulator/SimulatorCPP/x64/
-old/
-.vs/
-.idea
-.idea/
-.vscode
-*.vcxproj
-*.vcxproj.*
-*.sln
-*.egg-info
-dist/
-build/
+# Python 缓存和虚拟环境
 __pycache__/
-examples/saved_data
-examples/__pycache__
-examples/api_planning.txt
-evogym/__pycache__
-evogym/envs/__pycache__
-build_scripts
+*.pyc
+.venv/
+venv/
+
+# IDE 和系统文件
+.idea/
 .DS_Store
-exported/
-req_ns.txt
+
+# 本地密钥和环境变量
+.env
