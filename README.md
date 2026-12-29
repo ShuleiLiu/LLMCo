@@ -55,7 +55,7 @@ The HTTPS substitution preserves the dependency revisions in [requirements.txt](
 - **Model access.** In both [generate_env.py](examples/mto_env/generate_env.py) and [generate_structure.py](examples/mto_env/generate_structure.py), replace the entire placeholder client initialization with `client = OpenAI()` and set `OPENAI_API_KEY` in your shell. Set `OPENAI_BASE_URL` if you use a custom endpoint. Both scripts request `gpt-5`. Task generation requires image input. API calls may incur charges.
 - **Environment JSON.** In `build_env_prompt()`, replace the machine-specific assignment with `json_file_path = Path(__file__).resolve().parents[2] / "evogym" / "envs" / "sim_files" / f"{env_name}.json"`.
 - **Task image.** Replace the masked `image_url` value in the same function with a model-accessible URL for the selected task. For the default run, use [BeamSlider-v0.png](https://raw.githubusercontent.com/ShuleiLiu/evogym-LLMCo/main/examples/env_img/BeamSlider-v0.png).
-- **Undefined helper.** `build_env_prompt()` calls `get_rules(env_name)` without defining or importing it. The local variable `rules` is unused in the current prompt, so you can remove the line `rules = get_rules(env_name)` before running.
+
 
 ## Run LLMCo
 
