@@ -15,14 +15,12 @@ def write_token_num(home_path, response):
     file_path = home_path + "/token_usage.csv"
     file_exists = os.path.exists(file_path)
 
-    # 打开文件（追加模式）
+    # 打开文件
     with open(file_path, mode="a", newline="", encoding="utf-8-sig") as f:  # utf-8-sig 防止Excel打开中文乱码
         writer = csv.writer(f)
-
         # 如果文件是新建的，先写表头
         if not file_exists:
             writer.writerow(["输入Token", "输出Token", "总Token"])
-
         # 写入单次消耗数据
         writer.writerow([
             response.usage.prompt_tokens,
@@ -30,18 +28,11 @@ def write_token_num(home_path, response):
             response.usage.total_tokens
         ])
 
-
-
-
-
 def parse_json_string(raw_str: str):
     if not isinstance(raw_str, str):
         raise TypeError("输入必须是字符串类型")
 
-    # 1️⃣ 基础清洗
     clean_str = raw_str.strip()
-
-    # 2️⃣ 专项剥离 Markdown 代码块标记（防止反引号干扰正则）
     if clean_str.startswith("```"):
         # 移除开头的 ```json 或 ```
         if clean_str.startswith("```json"):
@@ -53,33 +44,24 @@ def parse_json_string(raw_str: str):
             clean_str = clean_str[:-3]
         clean_str = clean_str.strip()
 
-    # 3️⃣ 精准提取最外层的 JSON 结构
-    # 使用 [^{\[]* 确保从第一个真正的 { 或 [ 开始匹配
-    # 使用 .*? 和最后的 [^}\]]* 配合，精准锁定最外层闭合
     match = re.search(r'([{\[].*[}\]])', clean_str, re.DOTALL)
     if match:
         clean_str = match.group(1)
     else:
-        # 兜底：处理被单双引号整体包裹的字符串
         if (clean_str.startswith('"') and clean_str.endswith('"')) or \
                 (clean_str.startswith("'") and clean_str.endswith("'")):
             clean_str = clean_str[1:-1].strip()
-
-    # 4️⃣ 安全处理转义字符
     if '\\' in clean_str:
         try:
-            # 替换字面量的 \\ 和 \"
             decoded_str = clean_str.replace('\\\\', '\\').replace('\\"', '"')
         except Exception:
             decoded_str = clean_str
     else:
         decoded_str = clean_str
 
-    # 5️⃣ 解析并返回 Python 对象
     try:
         return json.loads(decoded_str)
     except json.JSONDecodeError as e:
-        # 终极兜底：尝试 unicode_escape 解码后再次提取
         try:
             backup_str = bytes(decoded_str, "utf-8").decode("unicode_escape")
             match_backup = re.search(r'([{\[].*[}\]])', backup_str, re.DOTALL)
@@ -94,7 +76,6 @@ def parse_json_string(raw_str: str):
 def build_env_prompt(env_name):
     ## 1. 获取对该环境的文字描述
     env_text = get_text(env_name)
-    rules = get_rules(env_name)
 
     ## 2. 读取JSON 文件
     json_file_path = "/root/autodl-tmp/SL/evogym1.0-MTO/evogym/envs/sim_files/" + env_name + ".json"
